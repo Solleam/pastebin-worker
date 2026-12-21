@@ -1,4 +1,4 @@
-name = "pb"
+name = "solleam-note"
 compatibility_date = "2025-04-24"
 # node:zlib, used to compress pastes
 compatibility_flags = ["nodejs_compat"]
@@ -15,10 +15,6 @@ fallthrough = true
 directory = "dist/frontend"
 run_worker_first = true
 binding = "ASSETS"
-
-[triggers]
-# clean r2 garbage every day
-crons = ["0 0 * * *"]
 
 [[durable_objects.bindings]]
 # one object per live channel, relaying encrypted messages between peers
@@ -38,74 +34,33 @@ renamed_classes = [{ from = "LiveRoom", to = "LiveChannel" }]
 enabled = true
 
 #----------------------------------------
-# lines below are what you should modify
+# Solleam Note configuration
 #----------------------------------------
 
 [[routes]]
-# Refer to https://developers.cloudflare.com/workers/wrangler/configuration/#routes
-pattern = "shz.al"
+pattern = "note.solleam.com"
 custom_domain = true
 
 [[kv_namespaces]]
-binding = "PB"  # do not touch this
-id = "435f8959b9de485ea48751ba557d90f5"  # id of your KV namespace
-
-[[r2_buckets]]
-binding = "R2"  # do not touch this
-bucket_name = "pb-shz-al"  # bucket name of your R2 bucket
+binding = "PB"
+id = "5612220123334dcd83d62eb02252cf48"
 
 [vars]
-# must be consistent with your routes
-DEPLOY_URL = "https://shz.al"
-
-# url to repo, displayed in the index page
-REPO = "https://github.com/SharzyL/pastebin-worker"
-
-# the page title displayed in index page
-INDEX_PAGE_TITLE = "Pastebin Worker"
-
-# the name displayed in TOS
-TOS_MAINTAINER = "Sharzy"
-
-# the email displayed in TOS
-TOS_MAIL = "pb@shz.al"
-
-# Cache-Control max-age for static pages
+DEPLOY_URL = "https://note.solleam.com"
+REPO = "https://github.com/Solleam/pastebin-worker"
+INDEX_PAGE_TITLE = "Solleam Note"
+TOS_MAINTAINER = "Solleam"
+TOS_MAIL = "official@solleam.com"
 CACHE_STATIC_PAGE_AGE = 7200
-
-# Cache-Control max-age for paste pages
 CACHE_PASTE_AGE = 600
-
-# Default expiration
-DEFAULT_EXPIRATION = "7d"
-
-# Max expiration
-MAX_EXPIRATION = "90d"
-
-# A collection of {username: password} pair
-# Leave empty to disable auth
+DEFAULT_EXPIRATION = "1d"
+MAX_EXPIRATION = "30d"
 BASIC_AUTH = {}
-
-# Files larger than this threshold will be stored in R2. With COMPRESS_PASTE,
-# the size compared is that of the compressed content.
-R2_THRESHOLD = "20K"
-
-# Compress pastes with gzip before storing them, to cut the storage cost of
-# KV and R2. Turn it on only on the Workers Paid plan: compression takes CPU
-# time, around 10 ms per MB, which exceeds the 10 ms CPU limit per request
-# of the Free plan, and the Paid plan bills it. Encrypted pastes and
-# content that does not compress well are stored as is.
-COMPRESS_PASTE = true
-
-# File larger than this will be denied
-R2_MAX_ALLOWED = "256M"
-
-# The following mimetypes will be converted to text/plain, on top of the
-# document types (HTML, XML and the like) that always are, so that a raw paste
-# never shows up as a web page. The /h/<name> preview page renders a paste in
-# a sandboxed frame of its own instead.
+# KV-only mode (no R2 bucket required): cap paste size at 1M so all pastes stay in KV
+R2_THRESHOLD = "1M"
+COMPRESS_PASTE = false
+R2_MAX_ALLOWED = "1M"
 DISALLOWED_MIME_FOR_PASTE = [
-  # opened as a playlist by some clients
   "audio/x-mpegurl",
   "application/vnd.apple.mpegurl",
 ]
