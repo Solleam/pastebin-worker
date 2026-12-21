@@ -86,6 +86,28 @@ export async function handlePostOrPut(
     }
   }
 
+  const turnstileSecret = (env as unknown as Record<string, string | undefined>).TURNSTILE_SECRET_KEY
+  if (turnstileSecret) {
+    const token = request.headers.get("X-Turnstile-Token")?.trim()
+    if (!token) {
+      throw new WorkerError(403, "Human verification required (Turnstile token missing)")
+    }
+    const verifyBody = new URLSearchParams({
+      secret: turnstileSecret,
+      response: token,
+    })
+    const remoteIp = request.headers.get("CF-Connecting-IP")
+    if (remoteIp) verifyBody.set("remoteip", remoteIp)
+    const verifyResp = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: verifyBody,
+    })
+    const verifyData = (await verifyResp.json()) as { success?: boolean }
+    if (!verifyData.success) {
+      throw new WorkerError(403, "Human verification failed. Please retry.")
+    }
+  }
+
   const url = new URL(request.url)
 
   let isMPUComplete = false

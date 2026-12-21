@@ -51,6 +51,47 @@ export function PasteBin({ config }: { config: Env }) {
   const uploadAbortRef = useRef<AbortController | null>(null)
   const [isInitPasteLoading, startFetchingInitPaste] = useTransition()
 
+  const turnstileSiteKey =
+    (config as unknown as Record<string, string | undefined>).TURNSTILE_SITE_KEY ||
+    (typeof window !== "undefined"
+      ? (window as unknown as Record<string, string | undefined>).__TURNSTILE_SITE_KEY__
+      : undefined)
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>(undefined)
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null)
+  const turnstileWidgetIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!turnstileSiteKey || typeof window === "undefined") return
+    let cancelled = false
+    const renderWidget = () => {
+      if (cancelled || !turnstileContainerRef.current) return
+      const ts = (window as unknown as { turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => string; remove: (id: string) => void; reset: (id: string) => void } }).turnstile
+      if (!ts) {
+        setTimeout(renderWidget, 200)
+        return
+      }
+      if (turnstileWidgetIdRef.current !== null) return
+      turnstileWidgetIdRef.current = ts.render(turnstileContainerRef.current, {
+        sitekey: turnstileSiteKey,
+        theme: "auto",
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(undefined),
+        "error-callback": () => setTurnstileToken(undefined),
+      })
+    }
+    renderWidget()
+    return () => {
+      cancelled = true
+      const ts = (window as unknown as { turnstile?: { remove: (id: string) => void } }).turnstile
+      if (ts && turnstileWidgetIdRef.current !== null) {
+        try {
+          ts.remove(turnstileWidgetIdRef.current)
+        } catch {}
+        turnstileWidgetIdRef.current = null
+      }
+    }
+  }, [turnstileSiteKey])
+
   const [_, modeSelection, setModeSelection] = useDarkModeSelection()
 
   const { ErrorModal, showModal, handleError, handleFailedResp } = useErrorModal()
@@ -142,6 +183,7 @@ export function PasteBin({ config }: { config: Env }) {
           config,
           setLoadingProgress,
           controller.signal,
+          turnstileToken,
         )
         setPasteResponse(uploaded)
         setPasteSetting({ ...pasteSetting, uploadKind: "manage", manageUrl: uploaded.manageUrl })
@@ -151,6 +193,13 @@ export function PasteBin({ config }: { config: Env }) {
         }
       } finally {
         if (uploadAbortRef.current === controller) uploadAbortRef.current = null
+        if (turnstileSiteKey && turnstileWidgetIdRef.current !== null) {
+          setTurnstileToken(undefined)
+          const ts = (window as unknown as { turnstile?: { reset: (id: string) => void } }).turnstile
+          try {
+            ts?.reset(turnstileWidgetIdRef.current)
+          } catch {}
+        }
       }
     })
   }
@@ -244,7 +293,7 @@ export function PasteBin({ config }: { config: Env }) {
   )
 
   const isManageMode = pasteSetting.uploadKind === "manage"
-  const uploadDisabled = !canUpload() || isUploadPending || isDeletePending
+  const uploadDisabled = !canUpload() || isUploadPending || isDeletePending || (Boolean(turnstileSiteKey) && !turnstileToken)
   const deleteDisabled = !canDelete() || isUploadPending || isDeletePending
 
   const baseActionClass = `flex-1 py-3 text-center font-bold ${tst}`
@@ -256,7 +305,13 @@ export function PasteBin({ config }: { config: Env }) {
     (deleteDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-danger-100")
 
   const submitter = (
-    <div className="flex flex-row items-stretch">
+    <div>
+      {turnstileSiteKey && (
+        <div className="flex justify-center py-2 px-3 bg-default-50 border-t border-default-200">
+          <div ref={turnstileContainerRef} />
+        </div>
+      )}
+      <div className="flex flex-row items-stretch">
       <button
         type="button"
         onClick={onStartUpload}
@@ -271,6 +326,7 @@ export function PasteBin({ config }: { config: Env }) {
           Delete
         </button>
       )}
+      </div>
     </div>
   )
 

@@ -13,12 +13,14 @@ export async function renderIndexPage(env: Env, pathname: string): Promise<strin
   }
 
   // Build React element
+  const turnstileSiteKey = (env as unknown as Record<string, string | undefined>).TURNSTILE_SITE_KEY
   const config: Env = {
     DEPLOY_URL: env.DEPLOY_URL,
     REPO: env.REPO,
     MAX_EXPIRATION: env.MAX_EXPIRATION,
     DEFAULT_EXPIRATION: env.DEFAULT_EXPIRATION,
     INDEX_PAGE_TITLE: env.INDEX_PAGE_TITLE,
+    ...(turnstileSiteKey ? { TURNSTILE_SITE_KEY: turnstileSiteKey } : {}),
   } as Env
 
   const reactElement = React.createElement(React.StrictMode, null, React.createElement(PasteBin, { config }))
@@ -48,7 +50,9 @@ ${renderCssLinks(cssPaths)}
 ${renderPreloadLinks(preloadPaths)}
 <script>
 ${DARK_MODE_SCRIPT}
+${turnstileSiteKey ? `window.__TURNSTILE_SITE_KEY__ = ${JSON.stringify(turnstileSiteKey)};` : ""}
 </script>
+${turnstileSiteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ""}
 </head>
 <body>
 <div id="root">${html}</div>

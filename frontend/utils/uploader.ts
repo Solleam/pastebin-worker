@@ -31,6 +31,7 @@ export async function uploadPaste(
   config: Env,
   onProgress?: (progress: UploadProgress | undefined) => void,
   signal?: AbortSignal,
+  turnstileToken?: string,
 ): Promise<PasteResponse> {
   async function constructContent(): Promise<File> {
     if (editorState.editKind === "file") {
@@ -71,6 +72,7 @@ export async function uploadPaste(
     highlightLanguage: editorState.editKind === "edit" ? editorState.editHighlightLang : undefined,
     encryptionScheme: pasteSetting.doEncrypt ? encryptionScheme : undefined,
     manageUrl: pasteSetting.manageUrl,
+    turnstileToken,
   }
 
   const contentLength = options.content.size

@@ -27,6 +27,7 @@ export interface UploadOptions {
   encryptionScheme?: EncryptionScheme
   expire?: string
   manageUrl?: string
+  turnstileToken?: string
 }
 
 export const DEFAULT_MPU_CONCURRENCY = 8
@@ -35,6 +36,7 @@ interface XhrSendOptions {
   method: "POST" | "PUT"
   body: XMLHttpRequestBodyInit
   onUploadProgress?: (loaded: number, total: number) => void
+  headers?: Record<string, string>
   signal?: AbortSignal
 }
 
@@ -48,7 +50,7 @@ interface XhrResponse {
 function xhrSend(url: string | URL, opts: XhrSendOptions): Promise<XhrResponse> {
   // Fallback for non-browser environments (Workers/Node tests): use fetch, no upload progress events.
   if (typeof XMLHttpRequest === "undefined") {
-    return fetch(url.toString(), { method: opts.method, body: opts.body, signal: opts.signal }).then((r) => ({
+    return fetch(url.toString(), { method: opts.method, headers: opts.headers, body: opts.body, signal: opts.signal }).then((r) => ({
       ok: r.ok,
       status: r.status,
       text: () => r.text(),
@@ -62,6 +64,11 @@ function xhrSend(url: string | URL, opts: XhrSendOptions): Promise<XhrResponse> 
     }
     const xhr = new XMLHttpRequest()
     xhr.open(opts.method, url.toString())
+    if (opts.headers) {
+      for (const [k, v] of Object.entries(opts.headers)) {
+        xhr.setRequestHeader(k, v)
+      }
+    }
     if (opts.onUploadProgress) {
       xhr.upload.addEventListener("progress", (e) => {
         if (e.lengthComputable) opts.onUploadProgress!(e.loaded, e.total)
@@ -133,6 +140,7 @@ export async function uploadNormal(
     encryptionScheme,
     expire,
     manageUrl,
+    turnstileToken,
   }: UploadOptions,
   progressCallback?: (doneBytes: number, allBytes: number) => void,
   signal?: AbortSignal,
@@ -155,6 +163,7 @@ export async function uploadNormal(
 
   const resp = await xhrSend(isUpdate ? manageUrl! : apiUrl, {
     method: isUpdate ? "PUT" : "POST",
+    headers: turnstileToken ? { "X-Turnstile-Token": turnstileToken } : undefined,
     body: fd,
     onUploadProgress: progressCallback
       ? (loaded) => progressCallback(Math.min(loaded, content.size), content.size)
